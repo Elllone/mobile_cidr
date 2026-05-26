@@ -37,11 +37,40 @@ RIPESTAT_PREFIXES = "https://stat.ripe.net/data/announced-prefixes/data.json"
 RIPESTAT_OVERVIEW = "https://stat.ripe.net/data/as-overview/data.json"
 USER_AGENT = "mobile_cidr/0.1 (https://github.com/farestz)"
 
+RETRY_ATTEMPTS = 5
+RETRY_BACKOFF = 3.0  # seconds, multiplied by attempt number
+
+
+def get_with_retry(client: httpx.Client, url: str, params: dict) -> httpx.Response:
+    """RIPEstat периодически отдаёт 5xx — ретраим с линейным бэкоффом."""
+    last_exc: Exception | None = None
+    for attempt in range(1, RETRY_ATTEMPTS + 1):
+        try:
+            r = client.get(url, params=params, timeout=30)
+            if 500 <= r.status_code < 600:
+                raise httpx.HTTPStatusError(
+                    f"server {r.status_code}", request=r.request, response=r
+                )
+            r.raise_for_status()
+            return r
+        except (httpx.HTTPStatusError, httpx.TransportError, httpx.TimeoutException) as exc:
+            last_exc = exc
+            if attempt == RETRY_ATTEMPTS:
+                break
+            delay = RETRY_BACKOFF * attempt
+            print(
+                f"  ! {url} {params} attempt {attempt}/{RETRY_ATTEMPTS} failed: {exc}; retry in {delay}s",
+                file=sys.stderr,
+                flush=True,
+            )
+            time.sleep(delay)
+    assert last_exc is not None
+    raise last_exc
+
 
 def fetch_asn(client: httpx.Client, asn: int) -> dict:
     """Получить announced-prefixes для одного ASN."""
-    r = client.get(RIPESTAT_PREFIXES, params={"resource": f"AS{asn}"}, timeout=30)
-    r.raise_for_status()
+    r = get_with_retry(client, RIPESTAT_PREFIXES, {"resource": f"AS{asn}"})
     payload = r.json()
     if payload.get("status") != "ok":
         raise RuntimeError(f"AS{asn}: status={payload.get('status')} messages={payload.get('messages')}")
@@ -50,8 +79,7 @@ def fetch_asn(client: httpx.Client, asn: int) -> dict:
 
 def fetch_holder(client: httpx.Client, asn: int) -> str:
     """Holder из RIPE — для сверки с заявленным в sources.yaml."""
-    r = client.get(RIPESTAT_OVERVIEW, params={"resource": f"AS{asn}"}, timeout=30)
-    r.raise_for_status()
+    r = get_with_retry(client, RIPESTAT_OVERVIEW, {"resource": f"AS{asn}"})
     return r.json().get("data", {}).get("holder", "")
 
 
