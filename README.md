@@ -8,43 +8,44 @@ CIDR-списки IPv4-префиксов мобильных операторо�
 
 Подставлять в скрипты, конфиги xray/Keenetic, `Geoipurl` happ-конфигов и т.п. URL **не меняется** между обновлениями — `releases/latest/` это GitHub-алиас, всегда указывающий на самый свежий релиз.
 
-| Файл | URL |
-|------|-----|
-| **xray-core geoip.dat** | <https://github.com/farestz/mobile_cidr/releases/latest/download/mobile-ru.dat> |
-| Объединённый CIDR | <https://github.com/farestz/mobile_cidr/releases/latest/download/all-mobile-ru.txt> |
+| Файл                           | URL                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| **xray-core geoip.dat**        | <https://github.com/farestz/mobile_cidr/releases/latest/download/mobile.dat>         |
+| ↳ старое имя (совместимость)   | <https://github.com/farestz/mobile_cidr/releases/latest/download/mobile-ru.dat>      |
+| Объединённый CIDR              | <https://github.com/farestz/mobile_cidr/releases/latest/download/all-mobile-ru.txt>  |
 | Объединённый CIDR + метаданные | <https://github.com/farestz/mobile_cidr/releases/latest/download/all-mobile-ru.json> |
-| МТС | <https://github.com/farestz/mobile_cidr/releases/latest/download/mts.txt> |
-| МегаФон | <https://github.com/farestz/mobile_cidr/releases/latest/download/megafon.txt> |
-| Билайн | <https://github.com/farestz/mobile_cidr/releases/latest/download/beeline.txt> |
-| T2 (Tele2) | <https://github.com/farestz/mobile_cidr/releases/latest/download/tele2.txt> |
+| МТС                            | <https://github.com/farestz/mobile_cidr/releases/latest/download/mts.txt>            |
+| МегаФон                        | <https://github.com/farestz/mobile_cidr/releases/latest/download/megafon.txt>        |
+| Билайн                         | <https://github.com/farestz/mobile_cidr/releases/latest/download/beeline.txt>        |
+| T2 (Tele2)                     | <https://github.com/farestz/mobile_cidr/releases/latest/download/tele2.txt>          |
 
 Скачать всё одним `curl`:
 
 ```bash
 BASE=https://github.com/farestz/mobile_cidr/releases/latest/download
-curl -fLO "$BASE/mobile-ru.dat"
+curl -fLO "$BASE/mobile.dat"
 curl -fLO "$BASE/all-mobile-ru.txt"
 ```
 
 ## Использование в xray-core / v2ray / happ
 
-`mobile-ru.dat` — Protocol Buffers `GeoIPList`, тот же формат, что у [v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat). Внутри пять тегов:
+`mobile.dat` — Protocol Buffers `GeoIPList`, тот же формат, что у [v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) (старое имя `mobile-ru.dat` остаётся доступным в релизе как копия). Внутри пять тегов:
 
-| Тег | Что матчит |
-|-----|-----------|
-| `geoip:mts` | Все CIDR МТС |
-| `geoip:megafon` | МегаФон |
-| `geoip:beeline` | Билайн |
-| `geoip:tele2` | T2 |
-| `geoip:mobile` | Объединённый список (МТС + МегаФон + Билайн + T2) |
+| Тег             | Что матчит                                        |
+| --------------- | ------------------------------------------------- |
+| `geoip:mts`     | Все CIDR МТС                                      |
+| `geoip:megafon` | МегаФон                                           |
+| `geoip:beeline` | Билайн                                            |
+| `geoip:tele2`   | T2                                                |
+| `geoip:mobile`  | Объединённый список (МТС + МегаФон + Билайн + T2) |
 
 ### Инверсия (всё, кроме мобильных)
 
 Через `!`-префикс **на стороне xray**, не на стороне файла:
 
 ```json
-"source": ["ext:mobile-ru.dat:!mobile"]    // всё, чего НЕТ в mobile
-"source": ["!ext:mobile-ru.dat:mobile"]    // эквивалентно (! можно и снаружи)
+"source": ["ext:mobile.dat:!mobile"]    // всё, чего НЕТ в mobile
+"source": ["!ext:mobile.dat:mobile"]    // эквивалентно (! можно и снаружи)
 "ip":     ["!geoip:mobile"]                // если файл подменяет geoip.dat
 ```
 
@@ -54,7 +55,7 @@ curl -fLO "$BASE/all-mobile-ru.txt"
 
 ```json
 {
-  "Geoipurl": "https://github.com/farestz/mobile_cidr/releases/latest/download/mobile-ru.dat",
+  "Geoipurl": "https://github.com/farestz/mobile_cidr/releases/latest/download/mobile.dat",
   "DirectIp": ["geoip:mobile"]
 }
 ```
@@ -62,7 +63,7 @@ curl -fLO "$BASE/all-mobile-ru.txt"
 Или, если файл подкладывается рядом с основным `geoip.dat` (xray читает его из `XRAY_LOCATION_ASSET`):
 
 ```json
-"DirectIp": ["ext:mobile-ru.dat:mobile"]
+"DirectIp": ["ext:mobile.dat:mobile"]
 ```
 
 В Keenetic / OPNsense / pf — заливать `<operator>.txt` или `all-mobile-ru.txt` (по одной CIDR на строку).

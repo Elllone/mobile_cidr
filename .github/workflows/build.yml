@@ -44,7 +44,7 @@ jobs:
             cnt=$(wc -l < data/combined/all-mobile-ru.txt)
             echo "| **combined** | **$cnt** |"
             echo ""
-            echo "geoip.dat: $(stat -c%s data/geoip/mobile-ru.dat) bytes"
+            echo "geoip.dat: $(stat -c%s data/geoip/mobile.dat) bytes"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Update latest release
@@ -59,16 +59,18 @@ jobs:
 
           ## Files
 
-          - \`mobile-ru.dat\` — xray-core GeoIPList (теги: \`mts\`, \`megafon\`, \`beeline\`, \`tele2\`, \`mobile\`)
+          - \`mobile.dat\` — xray-core GeoIPList (теги: \`mts\`, \`megafon\`, \`beeline\`, \`tele2\`, \`mobile\`)
+          - \`mobile-ru.dat\` — то же содержимое, старое имя (обратная совместимость)
           - \`all-mobile-ru.txt\` — plain CIDR, объединённый список
           - \`all-mobile-ru.json\` — combined с разметкой по оператору
           - \`<operator>.txt\` — plain CIDR на оператора
 
-          Stable URL: https://github.com/${{ github.repository }}/releases/latest/download/mobile-ru.dat
+          Stable URL: https://github.com/${{ github.repository }}/releases/latest/download/mobile.dat
           EOF
           )
 
           ASSETS=(
+            data/geoip/mobile.dat
             data/geoip/mobile-ru.dat
             data/combined/all-mobile-ru.txt
             data/combined/all-mobile-ru.json

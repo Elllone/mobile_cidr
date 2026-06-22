@@ -14,12 +14,12 @@
 
 Канонический список — в `data/sources.yaml`. Кратко:
 
-| Оператор | Основные ASN | Примечание |
-|----------|--------------|------------|
-| МТС | AS8359, AS29497, AS8003, AS35728 | AS8359 — backbone, AS29497 — mobile |
-| МегаФон | AS31133, AS25159 | Yota — внутри AS31133 (MVNO) |
-| Билайн (ВымпелКом) | AS3216, AS8402 | AS3216 — backbone |
-| T2 (Tele2) | AS41330, AS31213, AS50543 | Tinkoff Mobile, SberMobile — MVNO на T2 |
+| Оператор           | Основные ASN                     | Примечание                              |
+| ------------------ | -------------------------------- | --------------------------------------- |
+| МТС                | AS8359, AS29497, AS8003, AS35728 | AS8359 — backbone, AS29497 — mobile     |
+| МегаФон            | AS31133, AS25159                 | Yota — внутри AS31133 (MVNO)            |
+| Билайн (ВымпелКом) | AS3216, AS8402                   | AS3216 — backbone                       |
+| T2 (Tele2)         | AS41330, AS31213, AS50543        | Tinkoff Mobile, SberMobile — MVNO на T2 |
 
 > Перед обновлением списка ASN — сверяться с RIPE: операторы реструктуризируются, появляются новые AS.
 
@@ -51,13 +51,13 @@ mobile_cidr/
 │   └── sources.yaml             # ЕДИНСТВЕННЫЙ источник в git (operator → ASN)
 ├── scripts/
 │   ├── fetch.py                 # RIPEstat → raw/, cidrs/, combined/
-│   ├── build_geoip.py           # cidrs/ → geoip/mobile-ru.dat (xray-core)
+│   ├── build_geoip.py           # cidrs/ → geoip/mobile.dat (+ mobile-ru.dat копия)
 │   └── lookup.py                # IP → оператор / NOT_MOBILE
 └── data/                        # всё ниже — .gitignore, генерируется
     ├── raw/<asn>.json           # сырой ответ RIPEstat (для отладки)
     ├── cidrs/<slug>.{txt,json}  # CIDR на оператора
     ├── combined/all-mobile-ru.{txt,json}
-    └── geoip/mobile-ru.dat
+    └── geoip/mobile.dat         # + mobile-ru.dat (копия, старое имя)
 ```
 
 **В git хранится только вход (`sources.yaml`) и код.** Все артефакты —
@@ -69,71 +69,81 @@ rolling-релиз `latest` со всеми файлами.
 
 CI публикует артефакты в [Releases](../../releases/tag/latest):
 
-| Файл | Стабильный URL |
-|---|---|
-| `mobile-ru.dat` | `https://github.com/<owner>/mobile_cidr/releases/latest/download/mobile-ru.dat` |
-| `all-mobile-ru.txt` | `…/releases/latest/download/all-mobile-ru.txt` |
-| `all-mobile-ru.json` | `…/releases/latest/download/all-mobile-ru.json` |
-| `<operator>.txt` | `…/releases/latest/download/<operator>.txt` |
+| Файл                 | Стабильный URL                                                               |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `mobile.dat`         | `https://github.com/<owner>/mobile_cidr/releases/latest/download/mobile.dat` |
+| `mobile-ru.dat`      | `…/releases/latest/download/mobile-ru.dat` (копия `mobile.dat`, старое имя)  |
+| `all-mobile-ru.txt`  | `…/releases/latest/download/all-mobile-ru.txt`                               |
+| `all-mobile-ru.json` | `…/releases/latest/download/all-mobile-ru.json`                              |
+| `<operator>.txt`     | `…/releases/latest/download/<operator>.txt`                                  |
 
 Эти URL подставляются в happ-конфиги (`Geoipurl`) и любые другие потребители.
 
 ## Использование
 
 **Обновить списки:**
+
 ```bash
 ./scripts/fetch.py
 ```
 
 **Проверить IP:**
+
 ```bash
 ./scripts/lookup.py 95.84.128.1
 ./scripts/lookup.py 95.84.128.1 178.176.0.1 8.8.8.8     # несколько за раз
 echo "95.84.128.1" | ./scripts/lookup.py -              # из stdin
 ```
+
 Формат вывода (TSV): `<ip>\t<operator(s)>\tAS<n>\t<matched-cidr>` или `<ip>\tNOT_MOBILE`.
 
 **Собрать xray-core geoip.dat:**
+
 ```bash
 ./scripts/build_geoip.py
-# → data/geoip/mobile-ru.dat (~50 KB)
+# → data/geoip/mobile.dat (~50 KB) + mobile-ru.dat (копия)
 ```
+
 Внутри пять тегов:
 
-| Тег | Что матчит |
-|-----|------------|
-| `geoip:mts` | МТС (все ASN из `sources.yaml`) |
-| `geoip:megafon` | МегаФон |
-| `geoip:beeline` | Билайн |
-| `geoip:tele2` | T2 (Tele2) |
-| `geoip:mobile` | union всех четырёх (= `data/combined/all-mobile-ru.txt`) |
+| Тег             | Что матчит                                               |
+| --------------- | -------------------------------------------------------- |
+| `geoip:mts`     | МТС (все ASN из `sources.yaml`)                          |
+| `geoip:megafon` | МегаФон                                                  |
+| `geoip:beeline` | Билайн                                                   |
+| `geoip:tele2`   | T2 (Tele2)                                               |
+| `geoip:mobile`  | union всех четырёх (= `data/combined/all-mobile-ru.txt`) |
 
 **Инверсия — только через `!`-префикс в правиле xray**, не через теги
 внутри .dat. xray-core (`common/geodata/rule_parser.go`) читает из .dat
 только список CIDR; поле `reverse_match` в protobuf-сообщении `GeoIP`
 **игнорируется**. Поэтому `_NOT`-теги внутри .dat бесполезны (xray
 матчил бы их как обычный CIDR-список, что в наших дублях дало бы то же,
-что и базовый тег — баг). Правильно: `"ext:mobile-ru.dat:!mobile"`.
+что и базовый тег — баг). Правильно: `"ext:mobile.dat:!mobile"`.
 
 Проверка валидности: `V2RAY_LOCATION_ASSET=$PWD/data/geoip v2ray test -c <config>`.
 
 **Использование в xray/happ-конфиге** (см. `../routing/`):
 
 Если файл подменяет основной `geoip.dat` (через `Geoipurl`):
+
 ```json
 "DirectIp": ["geoip:mobile"]
 "ProxyIp":  ["geoip:mts", "geoip:megafon"]
 ```
 
 Если используется как дополнительный (не подменяя `geoip.dat`):
+
 ```json
-"DirectIp": ["ext:mobile-ru.dat:mobile"]
+"DirectIp": ["ext:mobile.dat:mobile"]
 ```
+
 Файл должен лежать в asset-директории xray (`V2RAY_LOCATION_ASSET` / `XRAY_LOCATION_ASSET`).
 
 ## Формат хранения
 
 **`data/cidrs/<operator>.txt`** — один CIDR на строку, отсортировано, IPv4 и IPv6 раздельно или в одном файле (договоримся при первом запуске):
+
 ```
 2.60.0.0/15
 5.16.0.0/13
@@ -141,6 +151,7 @@ echo "95.84.128.1" | ./scripts/lookup.py -              # из stdin
 ```
 
 **`data/cidrs/<operator>.json`** — структурированно, для трекинга изменений:
+
 ```json
 {
   "operator": "mts",
@@ -148,8 +159,8 @@ echo "95.84.128.1" | ./scripts/lookup.py -              # из stdin
   "updated_at": "2026-05-12T18:00:00Z",
   "source": "RIPEstat",
   "prefixes": [
-    {"cidr": "2.60.0.0/15", "asn": 8359, "family": 4},
-    {"cidr": "2a00:1370::/32", "asn": 29497, "family": 6}
+    { "cidr": "2.60.0.0/15", "asn": 8359, "family": 4 },
+    { "cidr": "2a00:1370::/32", "asn": 29497, "family": 6 }
   ]
 }
 ```

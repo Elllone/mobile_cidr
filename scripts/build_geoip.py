@@ -2,7 +2,8 @@
 """Собрать xray-core-совместимый geoip.dat из CIDR-списков.
 
 Читает data/cidrs/<slug>.txt и data/combined/all-mobile-ru.txt,
-пишет data/geoip/mobile-ru.dat с entries:
+пишет data/geoip/mobile.dat (+ копию mobile-ru.dat для обратной
+совместимости старых release-URL) с entries:
   MTS, MEGAFON, BEELINE, TELE2, MOBILE
 
 Формат — Protocol Buffers GeoIPList, как у v2ray-rules-dat:
@@ -12,9 +13,9 @@
     message GeoIPList { repeated GeoIP entry = 1; }
 
 Использование в xray-конфиге (DirectIp / ProxyIp / BlockIp):
-    "ext:/path/to/mobile-ru.dat:mobile"      # любой мобильный IP
-    "ext:/path/to/mobile-ru.dat:!mobile"     # всё, кроме мобильных (инверсия)
-    "ext:/path/to/mobile-ru.dat:mts"
+    "ext:/path/to/mobile.dat:mobile"      # любой мобильный IP
+    "ext:/path/to/mobile.dat:!mobile"     # всё, кроме мобильных (инверсия)
+    "ext:/path/to/mobile.dat:mts"
 
 ВАЖНО про инверсию: xray-core НЕ читает поле `reverse_match` из
 protobuf — инверсия делается только `!`-префиксом на уровне правила
@@ -98,10 +99,16 @@ def main() -> int:
     entries["MOBILE"] = read_cidr_file(COMBINED / "all-mobile-ru.txt")
 
     blob = encode_geoip_list(entries)
-    out = GEOIP / "mobile-ru.dat"
+    out = GEOIP / "mobile.dat"
     out.write_bytes(blob)
+    # Обратная совместимость: имя mobile-ru.dat зашито в расшаренных
+    # release-URL (happ-конфиги друзей). Дублируем тот же blob, чтобы
+    # старые ссылки не отдавали 404.
+    legacy = GEOIP / "mobile-ru.dat"
+    legacy.write_bytes(blob)
 
     print(f"wrote {out.relative_to(ROOT)} ({len(blob):,} bytes)")
+    print(f"wrote {legacy.relative_to(ROOT)} (копия для обратной совместимости)")
     for code, cidrs in entries.items():
         print(f"  geoip:{code.lower():<10} {len(cidrs):>5} CIDR")
     return 0
